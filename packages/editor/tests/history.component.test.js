@@ -16,6 +16,7 @@ let component;
 const button = name => view.getByRole("button", { name, exact: true });
 const q = key => new URLSearchParams(location.search).get(key);
 beforeEach(async () => {
+  localStorage.clear();
   history.replaceState({}, "", "/create/test/?seed=42");
   const container = document.createElement("div");
   document.body.append(container);

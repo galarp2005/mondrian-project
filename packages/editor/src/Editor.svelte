@@ -1,5 +1,6 @@
 <script>
   import { deriveRenderPlan, renderSvg, printableArea, surfaceFromPreset } from "@mondrian/matrix";
+  import { draftKey, hasRecipe, restoreDraft, saveDraft } from "./draft.js";
   import { createHistory } from "./history.js";
   import { onMount } from "svelte";
   import { FORMATS, formatFrame, formatSearch, liquidFillSvg } from "./formats.js";
@@ -31,6 +32,10 @@
   let compareKey = null;
   let canUndo = $state(false);
   let history;
+  let draftStatus = $state("");
+  let storage;
+  let storageKey;
+  let persistenceReady = false;
   let rangeGesture = false;
   let previewSelection = $derived(comparing ? formatFrame(work, "original", surface) : selection);
   let previewColour = $derived(comparing ? colourState(work) : colour);
@@ -60,6 +65,7 @@
     url.search = colourSearch(variationSearch(formatSearch(url.search, next.selection), next.variationId), next.colour);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    persistDraft(url.search);
   }
 
   function undo() {
@@ -115,6 +121,7 @@
     url.search = colourSearch(url.search, editedColour);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    persistDraft(url.search);
     if (!continuous) commitEdit();
   }
 
@@ -131,7 +138,14 @@
     url.search = colourSearch(variationSearch(url.search, variationId), editedColour);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    persistDraft(url.search);
     commitEdit();
+  }
+
+  function persistDraft(search) {
+    if (!persistenceReady) return;
+    const saved = saveDraft(storage, storageKey, $state.snapshot(work), search, surface);
+    draftStatus = saved ? "Draft saved in this browser." : "Draft could not be saved in this browser. Keep the URL to retain your changes.";
   }
 
   function syncStudyLink(search) {
@@ -145,6 +159,7 @@
     url.search = formatSearch(url.search, next);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    persistDraft(url.search);
     commitEdit();
   }
 
@@ -196,7 +211,23 @@
   }
 
   onMount(() => {
-    // Browser URL is authoritative for the statically generated Create route.
+    // Storage is optional and browser-only. An explicit URL recipe always wins.
+    const explicitRecipe = hasRecipe(window.location.search);
+    storageKey = draftKey(work.id, window.location.pathname);
+    try { storage = window.localStorage; }
+    catch { draftStatus = "Draft storage is unavailable. Keep the URL to retain your changes."; }
+    if (storage) {
+      const restored = restoreDraft(storage, storageKey, $state.snapshot(work), window.location.search, surface);
+      if (restored.restored) {
+        const url = new URL(window.location.href);
+        url.search = restored.search;
+        window.history.replaceState(window.history.state, "", url);
+        draftStatus = "Draft restored from this browser.";
+      } else if (restored.unavailable) {
+        draftStatus = "Draft storage is unavailable. Keep the URL to retain your changes.";
+      }
+    }
+    persistenceReady = true;
     function restoreFormat() {
       drag = null;
       rangeGesture = false;
@@ -210,8 +241,16 @@
       canUndo = false;
     }
     restoreFormat();
-    window.addEventListener("popstate", restoreFormat);
-    return () => window.removeEventListener("popstate", restoreFormat);
+    if (explicitRecipe) persistDraft(window.location.search);
+    function navigateRecipe() {
+      restoreFormat();
+      persistDraft(window.location.search);
+    }
+    window.addEventListener("popstate", navigateRecipe);
+    return () => {
+      persistenceReady = false;
+      window.removeEventListener("popstate", navigateRecipe);
+    };
   });
 
   // Each group describes a menu title and its options. Nested each blocks render the controls.
@@ -235,6 +274,7 @@
       <h1 id="editor-title">Create your composition</h1>
       <p>{work.title} · {work.year}</p>
       <p class="notice">Drag a corner, choose a format, variation or colour · Other tools pending.</p>
+      <p class="notice" role="status">{draftStatus}</p>
     </div>
     <div class="preview-heading">
       <!-- Comparison is a transient preview; edits and recipe stay intact. -->
