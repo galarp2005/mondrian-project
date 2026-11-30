@@ -41,7 +41,7 @@ AI Review Log: implementation assisted by ChatGPT; human ACCEPT/REJECT pending.
   overrides the default Create URL.
 - Human ACCEPT/REJECT, cross-lane approval and visual acceptance: pending.
 
-Implementation decisions: keep compact snapshots (100 steps maximum); do not
+Implementation decisions: keep compact snapshots (15 steps maximum); do not
 serialize source work or SVG. Comparing changes only preview derivations.
 Browser navigation establishes a new undo baseline. Reset restores the canonical
 source, not the initially loaded URL recipe. No localStorage in this increment.
