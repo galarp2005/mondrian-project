@@ -1,5 +1,6 @@
 <script>
   import { deriveRenderPlan, renderSvg, printableArea, surfaceFromPreset } from "@mondrian/matrix";
+  import { createHistory } from "./history.js";
   import { onMount } from "svelte";
   import { FORMATS, formatFrame, formatSearch, liquidFillSvg } from "./formats.js";
 
@@ -25,15 +26,96 @@
   let editedColour = $state(null);
   let colour = $derived(colourState(variedWork, editedColour ?? {}));
   let maxWeight = $derived(lineWeightMax(variedWork));
-  let svg = $derived(liquidFillSvg(renderSvg(deriveRenderPlan(variedWork, colour.lineWeightScale))));
+  let comparing = $state(false);
+  let comparePointer = null;
+  let compareKey = null;
+  let canUndo = $state(false);
+  let history;
+  let rangeGesture = false;
+  let previewSelection = $derived(comparing ? formatFrame(work, "original", surface) : selection);
+  let previewColour = $derived(comparing ? colourState(work) : colour);
+  let svg = $derived(liquidFillSvg(renderSvg(deriveRenderPlan(comparing ? work : variedWork, previewColour.lineWeightScale))));
 
-  function changeColour(patch) {
-    if (drag) return;
+  function snapshot() {
+    return { selection: $state.snapshot(selection), variationId, colour: $state.snapshot(colour) };
+  }
+
+  function commitEdit() {
+    if (!history) return;
+    history.commit(snapshot());
+    canUndo = history.canUndo;
+  }
+
+  function finishRange() {
+    if (!rangeGesture) return;
+    rangeGesture = false;
+    commitEdit();
+  }
+
+  function applyState(next) {
+    editedSelection = next.selection;
+    variationId = next.variationId;
+    editedColour = next.colour;
+    const url = new URL(window.location.href);
+    url.search = colourSearch(variationSearch(formatSearch(url.search, next.selection), next.variationId), next.colour);
+    window.history.replaceState(window.history.state, "", url);
+    syncStudyLink(url.search);
+  }
+
+  function undo() {
+    if (drag || comparing) return;
+    finishRange();
+    const previous = history?.undo();
+    if (previous) applyState(previous);
+    canUndo = history?.canUndo ?? false;
+  }
+
+  function reset() {
+    if (drag || comparing) return;
+    finishRange();
+    applyState({ selection: formatFrame(work, "original", surface), variationId: "original", colour: colourState(work) });
+    commitEdit();
+  }
+
+  function stopCompare() {
+    comparing = false;
+    comparePointer = null;
+    compareKey = null;
+  }
+
+  function startCompare(event) {
+    if (drag || comparing || event.button !== 0) return;
+    finishRange();
+    comparePointer = event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    comparing = true;
+  }
+
+  function endCompare(event) {
+    if (event.pointerId !== comparePointer) return;
+    stopCompare();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  }
+
+  function compareByKey(event) {
+    if (![" ", "Enter"].includes(event.key)) return;
+    event.preventDefault();
+    if (drag || comparing) return;
+    finishRange();
+    compareKey = event.key;
+    comparing = true;
+  }
+
+  function changeColour(patch, continuous = false) {
+    if (drag || comparing) return;
+    if (continuous) rangeGesture = true;
+    else finishRange();
     editedColour = colourState(variedWork, { ...colour, ...patch });
     const url = new URL(window.location.href);
     url.search = colourSearch(url.search, editedColour);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    if (!continuous) commitEdit();
   }
 
   function toggleInversion() {
@@ -41,13 +123,15 @@
   }
 
   function chooseVariation(id) {
-    if (drag) return;
+    if (drag || comparing) return;
+    finishRange();
     variationId = normalizeVariation(id);
     editedColour = colourState(variedWork, colour);
     const url = new URL(window.location.href);
     url.search = colourSearch(variationSearch(url.search, variationId), editedColour);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    commitEdit();
   }
 
   function syncStudyLink(search) {
@@ -61,16 +145,19 @@
     url.search = formatSearch(url.search, next);
     window.history.replaceState(window.history.state, "", url);
     syncStudyLink(url.search);
+    commitEdit();
   }
 
   function chooseFormat(id) {
-    if (drag) return;
+    if (drag || comparing) return;
+    finishRange();
     editedSelection = formatFrame(work, id, surface);
     writeSelection(selection);
   }
 
   function startResize(event, corner) {
-    if (drag || event.button !== 0) return;
+    if (drag || comparing || event.button !== 0) return;
+    finishRange();
     const bounds = stage.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -100,8 +187,9 @@
   function resizeByKey(event, corner) {
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
-    if (!direction || drag) return;
+    if (!direction || drag || comparing) return;
     event.preventDefault();
+    finishRange();
     const step = event.shiftKey ? 0.05 : 0.01;
     editedSelection = customSelection(resizeCorner(selection.frame, corner, direction[0] * step, direction[1] * step, area), surface);
     writeSelection(selection);
@@ -111,10 +199,15 @@
     // Browser URL is authoritative for the statically generated Create route.
     function restoreFormat() {
       drag = null;
+      rangeGesture = false;
+      stopCompare();
       editedSelection = restoreSelection(work, window.location.search, surface);
       variationId = readVariation(window.location.search);
       editedColour = readColour(variedWork, window.location.search);
       syncStudyLink(window.location.search);
+      if (history) history.clear(snapshot());
+      else history = createHistory(snapshot());
+      canUndo = false;
     }
     restoreFormat();
     window.addEventListener("popstate", restoreFormat);
@@ -133,6 +226,9 @@
 </script>
 
 <!-- Named sections associate their visible headings with assistive technology. -->
+<svelte:window onblur={() => { stopCompare(); finishRange(); }} />
+<svelte:document onvisibilitychange={() => { if (document.hidden) stopCompare(); }} />
+
 <section class="editor-study" aria-labelledby="editor-title">
   <header class="editor-study__header">
     <div class="editor-title-block">
@@ -141,11 +237,16 @@
       <p class="notice">Drag a corner, choose a format, variation or colour · Other tools pending.</p>
     </div>
     <div class="preview-heading">
-      <!-- History controls remain disabled until their behavior is implemented. -->
+      <!-- Comparison is a transient preview; edits and recipe stay intact. -->
       <div class="actions">
-        {#each ["Undo", "Reset", "Hold to compare"] as action}
-          <button type="button" disabled>{action}</button>
-        {/each}
+        <button type="button" disabled={!canUndo || comparing} onclick={undo}>Undo</button>
+        <button type="button" disabled={comparing} onclick={reset}>Reset</button>
+        <button type="button" aria-pressed={comparing}
+          onpointerdown={startCompare} onpointerup={endCompare}
+          onpointercancel={endCompare} onlostpointercapture={endCompare}
+          onkeydown={compareByKey}
+          onkeyup={(event) => { if (event.key === compareKey) { event.preventDefault(); stopCompare(); } }}
+          onblur={stopCompare}>Hold to compare</button>
       </div>
       <nav class="actions study-links" aria-label="Editor navigation">
         <a href={studyHref || galleryHref} data-recipe-gallery-link>View SVG study</a>
@@ -161,20 +262,20 @@
       <div class="editor-study__stage">
         <div class="resize-space" bind:this={stage}>
           <div class="editor-study__painting"
-            style:left={selection.frame.x * 100 + "%"}
-            style:top={selection.frame.y * 100 + "%"}
-            style:width={selection.frame.width * 100 + "%"}
-            style:height={selection.frame.height * 100 + "%"}
-            style:--theta={colour.theta + "deg"}
-            style:--theta-num={colour.theta}
-            style:--line-weight-scale={colour.lineWeightScale}
-            class:inverted={colour.paletteMode === "inverted"}
+            style:left={previewSelection.frame.x * 100 + "%"}
+            style:top={previewSelection.frame.y * 100 + "%"}
+            style:width={previewSelection.frame.width * 100 + "%"}
+            style:height={previewSelection.frame.height * 100 + "%"}
+            style:--theta={previewColour.theta + "deg"}
+            style:--theta-num={previewColour.theta}
+            style:--line-weight-scale={previewColour.lineWeightScale}
+            class:inverted={previewColour.paletteMode === "inverted"}
             style:--inverted-black={invertedNeutral("black")}
             style:--inverted-white={invertedNeutral("white")}
             style:--inverted-gray={invertedNeutral("gray")}>
             {@html svg}
             {#each CORNERS as corner}
-              <button type="button" class={"resize-handle " + corner}
+              <button type="button" class={"resize-handle " + corner} disabled={comparing}
                 aria-label={"Resize " + cornerLabels[corner] + " corner with arrow keys"}
                 onpointerdown={(event) => startResize(event, corner)}
                 onpointermove={moveResize}
@@ -222,7 +323,7 @@
               <label class="range-preview">
                 Hue · {colour.theta}°
                 <input type="range" min="0" max="359" step="1" value={colour.theta}
-                  oninput={(event) => changeColour({ theta: Number(event.currentTarget.value) })} />
+                  oninput={(event) => changeColour({ theta: Number(event.currentTarget.value) }, true)} onchange={finishRange} onblur={finishRange} />
               </label>
               <div class="options chips" role="group" aria-label="Hue presets">
                 {#each HUE_PRESETS as hue}
@@ -233,7 +334,7 @@
               <label class="range-preview">
                 Line weight · {colour.lineWeightScale.toFixed(2)}×
                 <input type="range" min="0.25" max={maxWeight} step="0.01" value={colour.lineWeightScale}
-                  oninput={(event) => changeColour({ lineWeightScale: Number(event.currentTarget.value) })} />
+                  oninput={(event) => changeColour({ lineWeightScale: Number(event.currentTarget.value) }, true)} onchange={finishRange} onblur={finishRange} />
               </label>
               <div class="options chips" role="group" aria-label="Line weight presets">
                 {#each WEIGHT_PRESETS as weight}
