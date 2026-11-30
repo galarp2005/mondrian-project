@@ -1,5 +1,5 @@
 // Store compact editor state only, never work JSON or SVG. Bound memory use.
-export function createHistory(initial, limit = 100) {
+export function createHistory(initial, limit = 15) {
   let current = structuredClone(initial);
   let past = [];
   return {
