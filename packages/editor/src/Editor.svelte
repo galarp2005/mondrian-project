@@ -3,9 +3,12 @@
     buildCsvDocument,
     buildExportSvg,
     buildHtmlDocument,
+    buildRecipeUrl,
+    defaultState,
     deriveRenderPlan,
     downloadFile,
     renderSvg,
+    surfaceFromPreset,
   } from "@mondrian/matrix";
   import { onMount } from "svelte";
   import { FORMATS, readFormat, formatFrame, formatSearch, liquidFillSvg } from "./formats.js";
@@ -110,6 +113,21 @@
     image.onerror = () => URL.revokeObjectURL(svgUrl);
     image.src = svgUrl;
   }
+
+  /** U7-T3: open the compact recipe URL — never SVG or work JSON. */
+  function openRecipeQr() {
+    const surface = surfaceFromPreset("sticker-50");
+    const base = defaultState(work, surface);
+    const recipe = {
+      surface,
+      compositionState: {
+        ...base,
+        formatId: selection.formatId,
+        frame: selection.frame,
+      },
+    };
+    window.open(buildRecipeUrl({ recipe }), "_blank", "noopener,noreferrer");
+  }
 </script>
 
 <section class="editor-study" aria-labelledby="editor-title">
@@ -191,7 +209,7 @@
     <section class="output" aria-labelledby="output-title">
       <h2 id="output-title" class="visually-hidden">Your personal version</h2>
       <button type="button" disabled>Copy link</button>
-      <button type="button" disabled>QR code</button>
+      <button type="button" onclick={openRecipeQr}>QR code</button>
       <div class="actions" aria-label="Export study">
         <button type="button" onclick={downloadSvg}>SVG</button>
         <button type="button" onclick={downloadHtml}>HTML</button>

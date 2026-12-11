@@ -145,7 +145,7 @@ function num(v, fallback) {
 /** U7-T3 (Paula): construye el enlace canónico con receta, nunca con SVG ni JSON. */
 export function buildRecipeUrl({ origin = "https://neoplastix.crea-comm.net", pathname = "/create", recipe }) {
   const normalizedPath = pathname.startsWith("/") ? pathname : "/" + pathname;
-  const base = origin.replace(/\\+$/, "") + normalizedPath;
+  const base = origin.replace(/\/+$/, "") + normalizedPath;
   const query = serializeRecipe(recipe).replace(/^\?/, "");
   return base + "?" + query;
 }
