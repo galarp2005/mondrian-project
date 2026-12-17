@@ -22,10 +22,11 @@ const { work } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const q = Astro.url.search;
 const galleryHref = `${withBase(`/gallery/${work.id}/`, base)}${q}`;
+const calibrateHref = withBase("/calibrate-print/", base);
 ---
 <ShellLayout title={`Create ${work.title} — Neoplastix`} current="create" noindex>
   <div class="editor-page" style={swatchCssVars(work)}>
-    <Editor work={work} galleryHref={galleryHref} galleryIndexHref={withBase("/gallery/", base)} client:load />
+    <Editor work={work} galleryHref={galleryHref} galleryIndexHref={withBase("/gallery/", base)} calibrateHref={calibrateHref} client:load />
   </div>
 </ShellLayout>
 

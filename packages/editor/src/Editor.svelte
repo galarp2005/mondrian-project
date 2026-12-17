@@ -26,9 +26,20 @@
   import { CORNERS, resizeCorner, customSelection, restoreSelection } from "./resize.js";
 
   // Matrix renders the measured work; changing format only stretches its preview.
-  let { work, galleryHref, galleryIndexHref } = $props();
-  const surface = surfaceFromPreset("sticker-50");
-  const area = printableArea(surface);
+  // U7-T4: one shared preset drives the visible paper and the print dimensions.
+  const presetOptions = [
+    ["sticker-50", "Sticker 50 × 50 mm"],
+    ["sticker-70", "Sticker 70 × 70 mm"],
+    ["sticker-100x70", "Sticker 100 × 70 mm"],
+    ["a6", "A6 · 105 × 148 mm"],
+    ["a5", "A5 · 148 × 210 mm"],
+    ["a4", "A4 · 210 × 297 mm"],
+  ];
+  let selectedPreset = $state("sticker-50");
+  let surface = $derived(surfaceFromPreset(selectedPreset));
+  let printMessage = $state("");
+  let { work, galleryHref, galleryIndexHref, calibrateHref } = $props();
+  let area = $derived(printableArea(surface));
   // Derive the initial frame from the reactive work prop; edits override it.
   let editedSelection = $state(null);
   let original = $derived({
@@ -304,8 +315,31 @@
     return () => window.removeEventListener("popstate", restoreFromUrl);
   });
 
+  // U7-T4: print only the paper silhouette and preserve its physical size with @page.
+  function printComposition() {
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      printMessage = "El navegador ha bloqueado la ventana de impresión.";
+      return;
+    }
+    const { width, height } = surface;
+    const html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>" + work.title + " · " + selectedPreset + "</title><style>" +
+      "@page{size:" + width + "mm " + height + "mm;margin:0}" +
+      "html,body{margin:0;width:" + width + "mm;height:" + height + "mm;background:#fff}" +
+      "body{display:grid;place-items:center;overflow:hidden}" +
+      ".paper{width:" + width + "mm;height:" + height + "mm;display:grid;place-items:center}" +
+      ".paper svg{display:block;width:100%;height:100%;background:#f7f7f7}" +
+      ".plane[data-role=\"red\"]{fill:hsl(8 82% 48%)}.plane[data-role=\"yellow\"]{fill:hsl(48 88% 55%)}.plane[data-role=\"blue\"]{fill:hsl(220 70% 38%)}.plane[data-role=\"black\"]{fill:#111}.plane[data-role=\"white\"]{fill:#f7f7f7}.plane[data-role=\"gray\"]{fill:#9a9a9a}.line{fill:#111}" +
+      "@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}" +
+      "</style></head><body><main class=\"paper\">" + exportSvg() + "</main></body></html>";
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    printMessage = "Elige tamaño real / 100% en el diálogo, sin ajustar a página.";
+    setTimeout(() => printWindow.print(), 100);
+  }
+
   const groups = [
-    { title: "Surface", options: ["Sticker 50 × 50 mm", "Sticker 70 × 70 mm", "Sticker 100 × 70 mm", "A6", "A5", "A4", "Landscape", "Digital square", "Digital 4:5", "Digital 16:9", "Digital 9:16", "Custom surface"] },
     { title: "Format" },
     { title: "Variations" },
     { title: "Colour and lines" },
@@ -420,7 +454,7 @@
       <h2 id="preview-title" class="visually-hidden">Your composition</h2>
       <!-- A fixed coordinate space keeps the opposite corner still during resize. -->
       <div class="editor-study__stage">
-        <div class="resize-space" bind:this={stage}>
+        <div class="resize-space" bind:this={stage} style:--surface-ratio={surface.width / surface.height}>
           <div class="editor-study__painting" bind:this={painting}
             style:--theta={previewColour.theta + "deg"}
             style:--theta-num={previewColour.theta}
@@ -460,9 +494,22 @@
           <select id="texture" disabled><option>{work.title}</option></select>
         </div>
       </details>
+      <details open>
+        <summary>02 / Surface</summary>
+        <div class="group-content">
+          <!-- U7-T4: the same preset controls preview ratio and print size. -->
+          <label for="paper-preset">Paper preset</label>
+          <select id="paper-preset" bind:value={selectedPreset}>
+            {#each presetOptions as [value, label]}
+              <option value={value}>{label}</option>
+            {/each}
+          </select>
+          <p class="notice">Selected: {surface.width} × {surface.height} mm · {surface.orientation}</p>
+        </div>
+      </details>
       {#each groups as group, i}
         <details>
-          <summary>0{i + 2} / {group.title}</summary>
+          <summary>0{i + 3} / {group.title}</summary>
           <div class="group-content">
             {#if group.title === "Format"}
               <div class="options chips" role="group" aria-label="Composition format">
@@ -549,14 +596,15 @@
         <button type="button" onclick={downloadCsv}>CSV</button>
         <button type="button" onclick={downloadPng}>PNG</button>
       </div>
-      <details class="print-settings">
+      <details class="print-settings" open>
         <summary>Print settings</summary>
         <div class="group-content options">
-          <button type="button" disabled>Crop marks</button>
-          <button type="button" disabled>Calibrate print</button>
+          <a href={calibrateHref + "?preset=" + selectedPreset}>Calibrate print</a>
+          <span class="notice">Preset: {selectedPreset} · {surface.width} × {surface.height} mm</span>
         </div>
       </details>
-      <button class="print" type="button" disabled>Print</button>
+      <button class="print" type="button" onclick={printComposition}>Print</button>
+      {#if printMessage}<p class="notice" role="status">{printMessage}</p>{/if}
     </section>
   </div>
 </section>
@@ -612,10 +660,11 @@
     background: color-mix(in srgb, var(--nx-color-ink) 5%, var(--nx-color-canvas));
     container-type: size;
   }
+  /* U7-T4: show the selected paper silhouette before printing. */
   .resize-space {
     position: relative;
     width: min(100%, 40rem, 100cqh);
-    aspect-ratio: 1;
+    aspect-ratio: var(--surface-ratio, 1);
   }
   .editor-study__painting {
     position: absolute;

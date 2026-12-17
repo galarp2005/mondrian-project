@@ -1,0 +1,45 @@
+---
+import ShellLayout from "../layouts/ShellLayout.astro";
+---
+
+<ShellLayout title="Calibrate print — Neoplastix" current="create">
+  <main class="calibration">
+    <h1>Print calibration</h1>
+    <p>Print at Actual size / 100%. Do not use “Fit to page”. Measure both targets with a ruler.</p>
+    <!-- U7-T4: report the selected preset while keeping fixed physical reference targets. -->
+    <p class="selected-preset" data-selected-preset>Selected preset: general calibration targets.</p>
+    <section class="targets" aria-label="Calibration targets">
+      <div class="sticker-target"><span>50 mm</span></div>
+      <div class="ruler" aria-label="100 mm ruler"><span>0</span><span>50 mm</span><span>100 mm</span></div>
+    </section>
+  </main>
+</ShellLayout>
+
+<script>
+  // U7-T4: show the preset dimensions passed by the print-settings link.
+  const presets: Record<string, string> = {
+    "sticker-50": "Sticker 50 × 50 mm",
+    "sticker-70": "Sticker 70 × 70 mm",
+    "sticker-100x70": "Sticker 100 × 70 mm",
+    a6: "A6 · 105 × 148 mm",
+    a5: "A5 · 148 × 210 mm",
+    a4: "A4 · 210 × 297 mm",
+  };
+  const selectedPreset = new URLSearchParams(location.search).get("preset");
+  const selectedLabel = document.querySelector("[data-selected-preset]");
+  if (selectedLabel && selectedPreset && presets[selectedPreset]) {
+    selectedLabel.textContent = "Selected preset: " + presets[selectedPreset] + ". Reference targets remain 50 mm and 100 mm.";
+  }
+</script>
+
+<style>
+  .calibration { display: grid; gap: var(--nx-space-4); max-width: 42rem; margin: 0 auto; padding: var(--nx-space-5); color: var(--nx-color-ink); font-family: var(--nx-font-body); }
+  h1 { margin: 0; font-family: var(--nx-font-headline); }
+  .selected-preset { margin: 0; color: var(--nx-color-muted); }
+  .targets { display: grid; gap: var(--nx-space-5); align-items: start; }
+  .sticker-target { width: 50mm; height: 50mm; box-sizing: border-box; display: grid; place-items: center; border: 1px solid var(--nx-color-ink); background: var(--nx-color-paper); }
+  .ruler { width: 100mm; height: 12mm; box-sizing: border-box; display: flex; justify-content: space-between; align-items: end; border-bottom: 1px solid var(--nx-color-ink); background: repeating-linear-gradient(to right, var(--nx-color-ink) 0 0.2mm, transparent 0.2mm 1mm); }
+  .ruler span { background: var(--nx-color-paper); padding-inline: 0.5mm; font-size: var(--nx-text-xs); }
+  @page { size: A4 portrait; margin: 12mm; }
+  @media print { .calibration { max-width: none; margin: 0; padding: 0; } }
+</style>
