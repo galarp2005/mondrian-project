@@ -1,0 +1,71 @@
+# Preliminary measured reconstruction; human validation pending.
+id: cleveland-1927-ryb
+title: Composition with Red, Yellow, and Blue
+year: 1927
+source:
+  collection: Cleveland Museum of Art
+  inventory: "1967.215"
+  catalogueNote: "Piet Mondrian; unframed 49.5 x 49.5 cm according to CMA https://www.clevelandart.org/art/1967.215."
+canvas:
+  width: 495
+  height: 495
+  unit: mm
+geometry:
+  coordinateSpace: normalized-0-1
+  points:
+    x:
+      - { id: x0, position: 0.0 }
+      - { id: x1, position: 0.2230 }
+      - { id: x2, position: 0.6247 }
+      - { id: x3, position: 0.9570 }
+      - { id: x4, position: 1.0 }
+    y:
+      - { id: y0, position: 0.0 }
+      - { id: y1, position: 0.1729 }
+      - { id: y2, position: 0.3863 }
+      - { id: y3, position: 0.9193 }
+      - { id: y4, position: 1.0 }
+  rectangles:
+    - { id: r-red-upper, x: [x0, x1], y: [y0, y1], role: red }
+    - { id: r-red-middle, x: [x0, x1], y: [y1, y2], role: red }
+    - { id: r-white-left, x: [x0, x1], y: [y2, y4], role: white }
+    - { id: r-white-top, x: [x1, x4], y: [y0, y1], role: white }
+    - { id: r-white-centre, x: [x1, x3], y: [y1, y3], role: white }
+    - { id: r-yellow, x: [x3, x4], y: [y1, y3], role: yellow }
+    - { id: r-blue, x: [x1, x2], y: [y3, y4], role: blue }
+    - { id: r-white-bottom, x: [x2, x4], y: [y3, y4], role: white }
+  lines:
+    - { id: v1, orientation: v, center: x1, extent: [y0, y4], thickness: 0.0175 }
+    - { id: v2, orientation: v, center: x2, extent: [y3, y4], thickness: 0.0268 }
+    - { id: v3, orientation: v, center: x3, extent: [y1, y3], thickness: 0.0154 }
+    - { id: h1, orientation: h, center: y1, extent: [x0, x4], thickness: 0.0170 }
+    - { id: h2, orientation: h, center: y2, extent: [x0, x1], thickness: 0.0268 }
+    - { id: h3, orientation: h, center: y3, extent: [x1, x4], thickness: 0.0163 }
+provenance:
+  method: hand
+  measured_by: "ChatGPT-assisted preliminary pixel transects; Gala manual verification pending"
+  date: "2026-12-18"
+  reproduction:
+    source: "https://openaccess-cdn.clevelandart.org/1967.215/1967.215_print.jpg"
+    px_w: 3352
+    px_h: 3400
+    crop: { x0: 130, y0: 130, x1: 3190, y1: 3190 }
+  review:
+    status: proposal
+rights:
+  eu: "EU public domain per project reference (Mondrian died 1944); CMA Open Access CC0."
+  us: "CMA object explicitly offered for unrestricted reuse; API CC0. Per-work D-32 clearance to be confirmed by instructor before merge."
+  checked_by: "Assistant: museum catalogue and Open Access API; instructor confirmation pending"
+  date: "2026-12-18"
+  credit: "Study after Piet Mondrian, Composition with Red, Yellow, and Blue, 1927 (Cleveland Museum of Art, 1967.215)"
+uncertainty:
+  method: "Manually selected RGB transects; median of 21-pixel bands; mean RGB < 75; median band edges; approximate square crop."
+  position_sigma: 0.008
+  thickness_sigma: 0.004
+  notes: "Conservative provisional uncertainty estimates, not measured statistical standard deviations. Frame, perspective, irregular edges, threshold and photo lighting affect readings."
+swatches:
+  red: { measured: { h: 4.3, s: 59.1, l: 53.9 } }
+  yellow: { measured: { h: 46.2, s: 59.2, l: 71.2 } }
+  blue: { measured: { h: 209.5, s: 60.0, l: 39.2 } }
+  white: { measured: { h: 48.0, s: 6.3, l: 84.5 } }
+  black: { measured: { h: 260.0, s: 4.5, l: 13.1 } }

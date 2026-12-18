@@ -11,7 +11,7 @@ const withYml = dirs
   .filter((d) => existsSync(join(worksRoot, d.name, "work.yml")))
   .map((d) => d.name)
   .sort();
-const expected = ["kunsthaus-1930-rbby", "torres-garcia-color-structure-1930"];
+const expected = ["cleveland-1927-ryb", "kunsthaus-1930-rbby", "torres-garcia-color-structure-1930"];
 const missing = expected.filter((name) => !withYml.includes(name));
 if (withYml.length !== expected.length || missing.length > 0) {
   console.error(

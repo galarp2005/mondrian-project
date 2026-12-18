@@ -16,3 +16,4 @@ Update this table when a work PR merges. Exclusions (pitch §5): lozenge, colour
 **Scaffold notes:** [`docs/DEV_PLAN/MONDRIAN/PHASE-M8-SCAFFOLD.md`](../docs/DEV_PLAN/MONDRIAN/PHASE-M8-SCAFFOLD.md)
 
 | torres-garcia-color-structure-1930 | Color Structure | 1930 | portrait | hand | proposal | verify | Paula | TBD |
+| cleveland-1927-ryb | Composition with Red, Yellow, and Blue | 1927 | square | assisted preliminary pixel measurement | proposal — human review pending | CMA CC0; D-32 clearance pending | galarp2005 | draft |

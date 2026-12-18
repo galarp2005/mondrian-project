@@ -14,7 +14,7 @@ const entries = readdirSync(worksDir, { withFileTypes: true })
   .filter((name) => existsSync(join(worksDir, name, "work.yml")))
   .sort();
 
-const expected = ["kunsthaus-1930-rbby", "torres-garcia-color-structure-1930"];
+const expected = ["cleveland-1927-ryb", "kunsthaus-1930-rbby", "torres-garcia-color-structure-1930"];
 const missing = expected.filter((name) => !entries.includes(name));
 if (entries.length !== expected.length || missing.length > 0) {
   console.error(
